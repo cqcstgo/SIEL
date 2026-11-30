@@ -1588,5 +1588,86 @@ function procesarLicitacionAPI(json) {
 
 </script>
 
+<script>
+// ==========================================
+// SIEL v2.0.1
+// Almacenamiento local del ticket API
+// ==========================================
+
+const ticketInput = document.getElementById("apiTicket");
+const claveTicket = "SIEL_API_TICKET";
+
+// Recuperar ticket guardado
+
+try {
+    ticketInput.value =
+        localStorage.getItem(claveTicket) || "";
+} catch (error) {
+    console.warn("Almacenamiento no disponible.");
+}
+
+// Botón para guardar ticket
+
+const botonGuardarTicket = document.createElement("button");
+
+botonGuardarTicket.textContent = "Guardar ticket";
+botonGuardarTicket.className = "secondary";
+
+botonGuardarTicket.onclick = function() {
+
+    const ticket = ticketInput.value.trim();
+
+    if (!ticket) {
+        alert("Ingrese su ticket API.");
+        return;
+    }
+
+    try {
+        localStorage.setItem(claveTicket, ticket);
+        alert("Ticket guardado correctamente.");
+    } catch (error) {
+        alert("No se pudo guardar el ticket.");
+    }
+};
+
+// Botón para eliminar ticket
+
+const botonEliminarTicket = document.createElement("button");
+
+botonEliminarTicket.textContent = "Olvidar ticket";
+botonEliminarTicket.className = "danger";
+
+botonEliminarTicket.onclick = function() {
+
+    try {
+        localStorage.removeItem(claveTicket);
+        ticketInput.value = "";
+        alert("Ticket eliminado del navegador.");
+    } catch (error) {
+        alert("No se pudo eliminar el ticket.");
+    }
+};
+
+// Incorporar botones
+
+ticketInput.after(
+    botonGuardarTicket,
+    botonEliminarTicket
+);
+
+// Actualizar versión
+
+document.querySelector("header small").textContent =
+    "Versión 2.0.1 · Integración Mercado Público";
+
+// Actualizar aviso de almacenamiento
+
+document.querySelector(".api-panel > p small").textContent =
+    "El ticket puede guardarse en este navegador. " +
+    "No se publica en GitHub. Evite guardarlo " +
+    "en computadores compartidos.";
+
+</script>
+
 </body>
 </html>
