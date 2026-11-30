@@ -2678,5 +2678,312 @@ document.querySelector('header small').textContent='Versión 2.3 · Pauta desde 
  document.querySelector('header small').textContent='Versión 2.4 · Flujo de evaluación organizado';refresh();
 })();
 </script>
+  
+<script>
+(function () {
+
+    function normalizar(texto) {
+        return String(texto || "")
+            .normalize("NFD")
+            .replace(/[\u0300-\u036f]/g, "")
+            .replace(/\s+/g, " ")
+            .trim();
+    }
+
+    function extraerAntecedentes(texto) {
+
+        const limpio = normalizar(texto);
+
+        const rut = limpio.match(
+            /(?:RUT|R\.U\.T\.)\s*:?\s*(\d{1,2}\.?\d{3}\.?\d{3}-[\dkK])/i
+        );
+
+        const empresa = limpio.match(
+            /(?:Razon Social|Nombre del Proveedor|Nombre del Oferente)\s*:?\s*(.+?)(?=\s+(?:RUT|R\.U\.T\.|Fecha|Direccion|Nombre de la Oferta)\b|$)/i
+        );
+
+        const fecha = limpio.match(
+            /(?:Fecha de Ingreso|Fecha de Envio|Fecha de Presentacion|Fecha de Recepcion)\s*:?\s*(\d{1,2}[\/-]\d{1,2}[\/-]\d{4})\s*(?:a las)?\s*(\d{1,2}:\d{2}(?::\d{2})?)/i
+        );
+
+        let ingreso = "";
+
+        if (fecha) {
+            const partes = fecha[1].split(/[\/-]/);
+
+            ingreso =
+                partes[2] + "-" +
+                partes[1].padStart(2, "0") + "-" +
+                partes[0].padStart(2, "0") + "T" +
+                fecha[2].split(":")
+                    .slice(0, 2)
+                    .map(x => x.padStart(2, "0"))
+                    .join(":");
+        }
+
+        return {
+            empresa: empresa ? empresa[1].trim() : "",
+            rut: rut ? rut[1].toUpperCase() : "",
+            ingreso: ingreso
+        };
+    }
+
+    function incorporarImportador(panel) {
+
+        if (panel.querySelector(".importador-oferta")) {
+            return;
+        }
+
+        const bloque = document.createElement("div");
+
+        bloque.className = "importador-oferta";
+
+        bloque.style.cssText =
+            "background:#eef5fa;" +
+            "border:1px solid #b8cddd;" +
+            "padding:15px;" +
+            "border-radius:8px;" +
+            "margin:12px 0;";
+
+        bloque.innerHTML = `
+            <h4>Importar comprobante de oferta</h4>
+
+            <label>Enlace de Mercado Público</label>
+
+            <input type="url"
+                class="enlace-oferta"
+                placeholder="Pegar enlace del comprobante"
+                style="width:100%">
+
+            <div style="display:flex;gap:8px;
+                        flex-wrap:wrap;margin:10px 0">
+
+                <button type="button" class="consultar-oferta">
+                    Importar desde enlace
+                </button>
+
+                <button type="button" class="abrir-oferta">
+                    Abrir comprobante
+                </button>
+
+            </div>
+
+            <label>Adjuntar comprobante HTML</label>
+
+            <input type="file"
+                class="archivo-oferta"
+                accept=".html,.htm">
+
+            <label style="display:block;margin-top:12px">
+                O pegar el contenido del comprobante
+            </label>
+
+            <textarea class="texto-oferta"
+                rows="4"
+                style="width:100%"
+                placeholder="Copiar y pegar los antecedentes">
+            </textarea>
+
+            <button type="button" class="procesar-oferta">
+                Extraer antecedentes
+            </button>
+
+            <p class="estado-importacion"
+                style="font-size:13px">
+                Pendiente de importar.
+            </p>
+        `;
+
+        panel.prepend(bloque);
+
+        const estado = bloque.querySelector(
+            ".estado-importacion"
+        );
+
+        function validarURL() {
+
+            const url = new URL(
+                bloque.querySelector(".enlace-oferta")
+                    .value.trim()
+            );
+
+            if (
+                url.protocol !== "https:" ||
+                url.hostname !== "www.mercadopublico.cl" ||
+                url.pathname.toLowerCase() !==
+                    "/bid/modules/bid/voucherview.aspx"
+            ) {
+                throw new Error(
+                    "Ingrese un enlace válido del comprobante."
+                );
+            }
+
+            return url.href;
+        }
+
+        function procesar(texto) {
+
+            const datos = extraerAntecedentes(texto);
+
+            const encontrados = Object.keys(datos)
+                .filter(k => datos[k]);
+
+            if (!encontrados.length) {
+                estado.textContent =
+                    "No se reconocieron antecedentes. " +
+                    "Revise el comprobante manualmente.";
+                return;
+            }
+
+            const resumen = encontrados.map(
+                k => k + ": " + datos[k]
+            ).join("\n");
+
+            if (!confirm(
+                "Antecedentes detectados:\n\n" +
+                resumen +
+                "\n\n¿Confirma su incorporación?"
+            )) {
+                return;
+            }
+
+            encontrados.forEach(k => {
+
+                const campo = panel.querySelector(
+                    '[data-k="' + k + '"]'
+                );
+
+                if (campo) {
+
+                    campo.value = datos[k];
+
+                    campo.dispatchEvent(
+                        new Event("input", {bubbles:true})
+                    );
+
+                    campo.dispatchEvent(
+                        new Event("change", {bubbles:true})
+                    );
+                }
+            });
+
+            estado.textContent =
+                "Antecedentes importados: " +
+                encontrados.join(", ") +
+                ". Verifique contra el comprobante original.";
+
+            estado.style.color = "#176b45";
+        }
+
+        function procesarHTML(html) {
+
+            const doc = new DOMParser().parseFromString(
+                html, "text/html"
+            );
+
+            doc.querySelectorAll(
+                "script,style,noscript"
+            ).forEach(e => e.remove());
+
+            procesar(doc.body.textContent);
+        }
+
+        bloque.querySelector(".consultar-oferta")
+            .onclick = async function () {
+
+                try {
+
+                    const url = validarURL();
+
+                    estado.textContent = "Consultando...";
+
+                    const respuesta = await fetch(url, {
+                        credentials: "omit",
+                        cache: "no-store",
+                        referrerPolicy: "no-referrer"
+                    });
+
+                    if (!respuesta.ok) {
+                        throw new Error("Consulta rechazada");
+                    }
+
+                    procesarHTML(await respuesta.text());
+
+                } catch (error) {
+
+                    estado.textContent =
+                        "No fue posible consultar directamente. " +
+                        "Abra el comprobante y adjunte su HTML " +
+                        "o copie y pegue su contenido.";
+
+                    estado.style.color = "#a16207";
+                }
+            };
+
+        bloque.querySelector(".abrir-oferta")
+            .onclick = function () {
+
+                try {
+                    window.open(
+                        validarURL(),
+                        "_blank",
+                        "noopener,noreferrer"
+                    );
+                } catch (error) {
+                    alert(error.message);
+                }
+            };
+
+        bloque.querySelector(".archivo-oferta")
+            .onchange = async function () {
+
+                const archivo = this.files[0];
+
+                if (!archivo) return;
+
+                try {
+                    procesarHTML(await archivo.text());
+                } catch (error) {
+                    estado.textContent =
+                        "No fue posible leer el archivo.";
+                }
+
+                this.value = "";
+            };
+
+        bloque.querySelector(".procesar-oferta")
+            .onclick = function () {
+
+                procesar(
+                    bloque.querySelector(".texto-oferta").value
+                );
+            };
+    }
+
+    function actualizarImportadores() {
+
+        document.querySelectorAll(".provider")
+            .forEach(incorporarImportador);
+    }
+
+    actualizarImportadores();
+
+    const contenedor = document.getElementById("oferentes");
+
+    if (contenedor) {
+
+        const observador = new MutationObserver(
+            actualizarImportadores
+        );
+
+        observador.observe(contenedor, {
+            childList: true,
+            subtree: true
+        });
+    }
+
+})();
+</script>
+
 </body>
 </html>
