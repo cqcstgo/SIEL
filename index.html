@@ -201,5 +201,558 @@ a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
 agregar();
 </script>
+  
+<style>
+.exp-panel {
+    margin-top: 20px;
+    padding: 18px;
+    border: 1px solid #b8cbd9;
+    border-radius: 8px;
+    background: #f4f8fb;
+}
+.exp-item {
+    background: white;
+    border: 1px solid #ccd8e2;
+    border-radius: 6px;
+    padding: 14px;
+    margin: 12px 0;
+}
+.exp-item summary {
+    cursor: pointer;
+    font-weight: bold;
+    color: #173b59;
+    padding: 8px;
+}
+.exp-score {
+    background: #e0f1ec;
+    padding: 15px;
+    border-radius: 6px;
+    font-weight: bold;
+    margin-top: 15px;
+}
+.exp-panel textarea {
+    margin-bottom: 8px;
+}
+</style>
+
+<script>
+// SIEL v1.1
+// Evaluación detallada de experiencia
+
+const agregarOriginal = agregar;
+const datosOriginal = datos;
+const evaluarOriginal = evaluar;
+const tablaOriginal = tabla;
+
+document.querySelector("header small").textContent =
+    "Versión 1.1 · Evaluación detallada de experiencia";
+
+// Configuración de experiencia solicitada
+
+const configExp = document.createElement("section");
+
+configExp.innerHTML = `
+<h2>Configuración del criterio experiencia</h2>
+
+<div class="grid">
+    <div>
+        <label>Contratos ejecutados o en ejecución desde el año</label>
+        <input id="expAnio" type="number" value="2020">
+    </div>
+    <div>
+        <label>Monto mínimo exigido, si corresponde ($)</label>
+        <input id="expMinimo" type="number" min="0" placeholder="Sin monto mínimo">
+    </div>
+</div>
+
+<p>
+<label>Experiencia solicitada según las bases y el Formulario N.º 1</label>
+<textarea id="expRubro" placeholder="Ingrese los rubros exigidos para esta licitación"></textarea>
+</p>
+
+<small>
+Los requisitos deben corresponder a las bases de cada licitación.
+La acreditación será determinada por el evaluador.
+</small>
+`;
+
+$("oferentes").closest("section").before(configExp);
+
+campos.push("expAnio","expMinimo","expRubro");
+
+function crearExperiencia(panel, n, d = {}) {
+
+    const item = document.createElement("details");
+    item.className = "exp-item";
+
+    item.innerHTML = `
+    <summary>Experiencia N.º ${n}</summary>
+
+    <div class="grid">
+
+        <div>
+            <label>Razón social del mandante</label>
+            <input data-e="cliente" value="${esc(d.cliente)}">
+        </div>
+
+        <div>
+            <label>RUT del mandante</label>
+            <input data-e="rutCliente" value="${esc(d.rutCliente)}">
+        </div>
+
+        <div>
+            <label>Tipo de institución</label>
+            <select data-e="institucion">
+                <option value="">Seleccione</option>
+                <option>Pública</option>
+                <option>Privada</option>
+            </select>
+        </div>
+
+        <div>
+            <label>Monto total contratado ($)</label>
+            <input data-e="monto" type="number" min="0"
+            value="${esc(d.monto)}">
+        </div>
+
+        <div>
+            <label>Fecha de entrega del servicio</label>
+            <input data-e="fecha" type="date"
+            value="${esc(d.fecha)}">
+        </div>
+
+        <div>
+            <label>Teléfono o correo de contacto</label>
+            <input data-e="contacto" value="${esc(d.contacto)}">
+        </div>
+
+        <div>
+            <label>Integrante UTP o titular EIRL, si corresponde</label>
+            <input data-e="integrante" value="${esc(d.integrante)}">
+        </div>
+
+        <div>
+            <label>Identificador de la compra o contrato</label>
+            <input data-e="compra" value="${esc(d.compra)}">
+        </div>
+
+    </div>
+
+    <p>
+        <label>Nombre y objeto del contrato</label>
+        <textarea data-e="objeto">${esc(d.objeto)}</textarea>
+    </p>
+
+    <div class="grid">
+
+        <div>
+            <label>Medio de verificación</label>
+            <select data-e="medio">
+                <option value="">Seleccione</option>
+                <option>Factura y contrato</option>
+                <option>Factura y orden de compra</option>
+                <option>Acta de recepción provisoria</option>
+                <option>Acta de recepción definitiva</option>
+                <option>Decreto de recepción</option>
+                <option>Orden de compra Mercado Público</option>
+                <option>Otro antecedente</option>
+            </select>
+        </div>
+
+        <div>
+            <label>Estado de la orden de compra</label>
+            <select data-e="estadoOC">
+                <option>No aplica</option>
+                <option>Recepción Conforme</option>
+                <option>Aceptada</option>
+                <option>Otro estado</option>
+            </select>
+        </div>
+
+        <div>
+            <label>Contrato liquidado anticipadamente por causa imputable al oferente</label>
+            <select data-e="liquidado">
+                <option>Pendiente</option>
+                <option>No</option>
+                <option>Sí</option>
+            </select>
+        </div>
+
+        <div>
+            <label>Resultado de la evaluación</label>
+            <select data-e="resultado">
+                <option>Pendiente</option>
+                <option>Acredita</option>
+                <option>No acredita</option>
+                <option>No declara</option>
+            </select>
+        </div>
+
+    </div>
+
+    <p>
+        <label>Identificación de documentos de respaldo</label>
+        <textarea data-e="respaldo"
+        placeholder="Números de facturas, ID de órdenes de compra, contratos, actas, etc.">${esc(d.respaldo)}</textarea>
+    </p>
+
+    <p>
+        <label>Observaciones y fundamento de la evaluación</label>
+        <textarea data-e="observacion">${esc(d.observacion)}</textarea>
+    </p>
+    `;
+
+    panel.appendChild(item);
+
+    item.querySelectorAll("select").forEach(el => {
+        if (d[el.dataset.e] !== undefined) {
+            el.value = d[el.dataset.e];
+        }
+    });
+
+    item.addEventListener("input", () => {
+        actualizarExperiencia(panel.closest(".provider"));
+    });
+
+    item.addEventListener("change", () => {
+        actualizarExperiencia(panel.closest(".provider"));
+    });
+}
+
+function leerExperiencias(provider) {
+
+    return [...provider.querySelectorAll(".exp-item")]
+    .map(item =>
+        Object.fromEntries(
+            [...item.querySelectorAll("[data-e]")]
+            .map(el => [el.dataset.e, el.value])
+        )
+    );
+}
+
+function actualizarExperiencia(provider) {
+
+    const panel = provider.querySelector(".exp-panel");
+
+    if (!panel) return;
+
+    const formulario = panel.querySelector(".formExp").value;
+    const experiencias = leerExperiencias(provider);
+
+    const compras = new Set();
+    let validas = 0;
+
+    experiencias.forEach((e, i) => {
+
+        let valido =
+            formulario === "Presentado" &&
+            e.resultado === "Acredita" &&
+            e.liquidado === "No";
+
+        const compra = e.compra.trim().toUpperCase();
+
+        if (valido && compra && compras.has(compra)) {
+            valido = false;
+        }
+
+        if (valido) {
+            validas++;
+            if (compra) compras.add(compra);
+        }
+
+        const summary =
+            panel.querySelectorAll(".exp-item")[i]
+            .querySelector("summary");
+
+        summary.textContent =
+            "Experiencia N.º " + (i + 1) +
+            (e.cliente ? " — " + e.cliente : "") +
+            " | " + (valido ? "Acredita" : e.resultado);
+    });
+
+    provider.querySelector('[data-k="exp"]').value =
+        String(validas);
+
+    panel.querySelector(".exp-score").textContent =
+        "Experiencias válidas: " + validas +
+        " de 5 | Puntaje base: " + validas * 20 +
+        " | Puntaje ponderado: " + validas * 4 +
+        " de 20 puntos";
+
+    $("resultado").textContent =
+        "Existen cambios. Presione Calcular evaluación.";
+}
+
+function incorporarPanel(provider, d = {}) {
+
+    if (provider.querySelector(".exp-panel")) return;
+
+    const selector = provider.querySelector('[data-k="exp"]');
+
+    selector.closest("div").style.display = "none";
+
+    const panel = document.createElement("div");
+
+    panel.className = "exp-panel";
+
+    panel.innerHTML = `
+    <h3>Evaluación de experiencia — 20%</h3>
+
+    <label>Formulario N.º 1: Declaración de Experiencia</label>
+
+    <select class="formExp">
+        <option>Pendiente</option>
+        <option>Presentado</option>
+        <option>No presentado</option>
+    </select>
+
+    <p><small>
+    Ingrese las primeras cinco experiencias declaradas
+    por el oferente.
+    </small></p>
+
+    <div class="experiencias"></div>
+
+    <div class="exp-score"></div>
+    `;
+
+    provider.appendChild(panel);
+
+    panel.querySelector(".formExp").value =
+        d.formExp || "Pendiente";
+
+    for (let i = 0; i < 5; i++) {
+
+        crearExperiencia(
+            panel.querySelector(".experiencias"),
+            i + 1,
+            (d.experiencias || [])[i] || {}
+        );
+    }
+
+    panel.querySelector(".formExp")
+    .addEventListener("change", () => {
+        actualizarExperiencia(provider);
+    });
+
+    actualizarExperiencia(provider);
+}
+
+// Ampliar la creación de oferentes
+
+agregar = function(d = {}) {
+
+    agregarOriginal(d);
+
+    const providers =
+        document.querySelectorAll(".provider");
+
+    incorporarPanel(
+        providers[providers.length - 1],
+        d
+    );
+};
+
+// Incorporar los datos al almacenamiento local
+
+datos = function() {
+
+    const lista = datosOriginal();
+
+    document.querySelectorAll(".provider")
+    .forEach((provider, i) => {
+
+        lista[i].formExp =
+            provider.querySelector(".formExp").value;
+
+        lista[i].experiencias =
+            leerExperiencias(provider);
+    });
+
+    return lista;
+};
+
+// Validar antecedentes antes del cálculo
+
+evaluar = function() {
+
+    const providers =
+        document.querySelectorAll(".provider");
+
+    providers.forEach(provider => {
+
+        actualizarExperiencia(provider);
+
+        const estado =
+            provider.querySelector('[data-k="estado"]').value;
+
+        if (estado !== "Admisible") return;
+
+        const empresa =
+            provider.querySelector('[data-k="empresa"]').value;
+
+        const formulario =
+            provider.querySelector(".formExp").value;
+
+        if (formulario === "Pendiente") {
+            throw Error(
+                "Revise el Formulario N.º 1 de " + empresa
+            );
+        }
+
+        if (formulario === "No presentado") return;
+
+        const experiencias = leerExperiencias(provider);
+        const compras = new Set();
+
+        experiencias.forEach((e, i) => {
+
+            const prefijo =
+                empresa + " — Experiencia " + (i + 1) + ": ";
+
+            if (e.resultado === "Pendiente") {
+                throw Error(prefijo + "evaluación pendiente.");
+            }
+
+            if (e.resultado === "No acredita" &&
+                !e.observacion.trim()) {
+                throw Error(prefijo + "fundamente el rechazo.");
+            }
+
+            if (e.resultado === "Acredita") {
+
+                if (!e.cliente.trim() ||
+                    !e.objeto.trim() ||
+                    !e.institucion ||
+                    !e.medio ||
+                    !e.respaldo.trim() ||
+                    !e.compra.trim() ||
+                    !(Number(e.monto) > 0)) {
+
+                    throw Error(
+                        prefijo + "complete los antecedentes."
+                    );
+                }
+
+                if (e.liquidado !== "No") {
+                    throw Error(
+                        prefijo +
+                        "verifique si existe liquidación anticipada."
+                    );
+                }
+
+                const compra = e.compra.trim().toUpperCase();
+
+                if (compras.has(compra)) {
+                    throw Error(
+                        prefijo + "compra o contrato duplicado."
+                    );
+                }
+
+                compras.add(compra);
+            }
+        });
+    });
+
+    return evaluarOriginal();
+};
+
+// Tabla detallada para el informe
+
+function tablaExperiencias(r) {
+
+    return `
+    <h3>${esc(r.empresa)}</h3>
+
+    <p>Formulario N.º 1: ${esc(r.formExp)}</p>
+
+    <table>
+        <tr>
+            <th>N.º</th>
+            <th>Mandante y RUT</th>
+            <th>Contrato</th>
+            <th>Monto</th>
+            <th>Verificación</th>
+            <th>Resultado</th>
+            <th>Fundamento</th>
+        </tr>
+
+        ${(r.experiencias || []).map((e, i) => `
+        <tr>
+            <td>${i + 1}</td>
+            <td>${esc(e.cliente)}<br>${esc(e.rutCliente)}</td>
+            <td>${esc(e.objeto)}</td>
+            <td>${e.monto ? "$" + dinero(e.monto) : "—"}</td>
+            <td>
+                ${esc(e.institucion)}<br>
+                ${esc(e.medio)}<br>
+                ${esc(e.compra)}<br>
+                ${esc(e.estadoOC)}<br>
+                ${esc(e.respaldo)}
+            </td>
+            <td>${esc(e.resultado)}</td>
+            <td>${esc(e.observacion)}</td>
+        </tr>
+        `).join("")}
+
+    </table>
+
+    <p>
+        <b>Experiencias acreditadas: ${esc(r.exp)}</b>
+    </p>
+
+    <p>
+        <b>Puntaje ponderado: ${puntos(r.ex)} de 20 puntos.</b>
+    </p>
+    `;
+}
+
+// Incorporar detalle al informe Word original
+
+const exportarOriginal = exportar;
+
+exportar = function() {
+
+    tabla = function(ranking) {
+
+        return tablaOriginal(ranking) + `
+
+        <h2>Anexo: Evaluación detallada de experiencia</h2>
+
+        <p>
+        <b>Experiencia solicitada:</b>
+        ${esc($("expRubro").value)}
+        </p>
+
+        <p>
+        <b>Año mínimo:</b>
+        ${esc($("expAnio").value)}
+        </p>
+
+        <p>
+        <b>Monto mínimo:</b>
+        ${$("expMinimo").value
+            ? "$" + dinero($("expMinimo").value)
+            : "No configurado"}
+        </p>
+
+        ${ranking.map(tablaExperiencias).join("")}
+        `;
+    };
+
+    try {
+        exportarOriginal();
+    } finally {
+        tabla = tablaOriginal;
+    }
+};
+
+// Actualizar los oferentes existentes
+
+document.querySelectorAll(".provider")
+.forEach(provider => incorporarPanel(provider));
+
+</script>
+
 </body>
 </html>
