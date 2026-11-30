@@ -754,5 +754,83 @@ document.querySelectorAll(".provider")
 
 </script>
 
+<script>
+// SIEL v1.2
+// Oferta Económica IVA Incluido
+
+document.querySelector("header small").textContent =
+    "Versión 1.2 · Oferta Económica IVA Incluido";
+
+// Actualizar etiquetas y textos
+
+function actualizarTextoIVA(texto) {
+    return texto
+        .replaceAll(
+            "Oferta económica neta ($)",
+            "Oferta Económica IVA Incluido ($)"
+        )
+        .replaceAll(
+            "Oferta neta",
+            "Oferta Económica IVA Incluido"
+        );
+}
+
+// Actualizar oferentes existentes
+
+function actualizarEtiquetasIVA() {
+    document.querySelectorAll(".provider label")
+        .forEach(label => {
+            label.textContent =
+                actualizarTextoIVA(label.textContent);
+        });
+}
+
+actualizarEtiquetasIVA();
+
+// Actualizar nuevos oferentes
+
+const agregarV12 = agregar;
+
+agregar = function(d = {}) {
+    agregarV12(d);
+    actualizarEtiquetasIVA();
+};
+
+// Actualizar tabla de resultados
+
+const tablaV12 = tabla;
+
+tabla = function(ranking) {
+    return actualizarTextoIVA(tablaV12(ranking));
+};
+
+// Actualizar informe Word
+
+const exportarV12 = exportar;
+
+exportar = function() {
+
+    const BlobOriginal = window.Blob;
+
+    window.Blob = function(partes, opciones) {
+
+        const nuevasPartes = partes.map(parte =>
+            typeof parte === "string"
+                ? actualizarTextoIVA(parte)
+                : parte
+        );
+
+        return new BlobOriginal(nuevasPartes, opciones);
+    };
+
+    try {
+        exportarV12();
+    } finally {
+        window.Blob = BlobOriginal;
+    }
+};
+
+</script>
+
 </body>
 </html>
