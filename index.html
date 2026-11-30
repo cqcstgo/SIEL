@@ -1669,5 +1669,422 @@ document.querySelector(".api-panel > p small").textContent =
 
 </script>
 
+<script>
+// ==========================================
+// SIEL v2.1
+// Importación Excel de Mercado Público
+// ==========================================
+
+(function () {
+
+    const panel = document.createElement("section");
+
+    panel.innerHTML = `
+        <h2>Importar oferentes desde Mercado Público</h2>
+
+        <div style="
+            border:2px dashed #b8cbd9;
+            border-radius:8px;
+            padding:20px;
+            background:#f4f8fb;
+        ">
+
+            <label>Excel de ofertas de Mercado Público</label>
+
+            <input id="excelMP"
+                type="file"
+                accept=".xls,.html,.htm"
+                onchange="leerExcelMP(this)">
+
+            <p>
+                <label>Tratamiento tributario</label>
+
+                <select id="ivaMP"
+                    onchange="vistaPreviaMP()">
+
+                    <option value="">
+                        Seleccione tratamiento tributario
+                    </option>
+
+                    <option value="19">
+                        Agregar IVA 19%
+                    </option>
+
+                    <option value="0">
+                        Mantener monto original
+                    </option>
+
+                </select>
+            </p>
+
+            <div id="estadoExcelMP">
+                Pendiente de adjuntar archivo.
+            </div>
+
+            <div id="previewExcelMP"
+                class="scroll"></div>
+
+            <button id="importarExcelMP"
+                onclick="importarOferentesMP()"
+                disabled>
+
+                Importar oferentes
+
+            </button>
+
+        </div>
+
+        <p><small>
+            Verifique los montos y su tratamiento tributario.
+            La importación no determina la admisibilidad
+            de las ofertas.
+        </small></p>
+    `;
+
+    $("oferentes").closest("section").before(panel);
+
+    document.querySelector("header small").textContent =
+        "Versión 2.1 · Importación de oferentes";
+
+})();
+
+let ofertasMP = [];
+
+// ==========================================
+// Leer archivo descargado del portal
+// ==========================================
+
+async function leerExcelMP(input) {
+
+    ofertasMP = [];
+
+    $("previewExcelMP").innerHTML = "";
+    $("importarExcelMP").disabled = true;
+    $("ivaMP").value = "";
+
+    try {
+
+        const archivo = input.files[0];
+
+        if (!archivo) return;
+
+        const contenido = await archivo.text();
+
+        const documento = new DOMParser()
+            .parseFromString(contenido, "text/html");
+
+        const tablas = [
+            ...documento.querySelectorAll(
+                'table[id$="_dgItems"]'
+            )
+        ];
+
+        if (tablas.length !== 1) {
+
+            throw Error(
+                "Esta versión admite licitaciones " +
+                "con un solo ítem y una tabla de ofertas."
+            );
+        }
+
+        const tabla = tablas[0];
+
+        const filas = [...tabla.rows];
+
+        const encabezados = [...filas[0].cells]
+            .map(c => c.textContent.trim());
+
+        const columnas = {
+            empresa: encabezados.indexOf("Proveedor"),
+            nombre: encabezados.indexOf("Nombre de la Oferta"),
+            especificacion: encabezados.indexOf(
+                "Especificaciones del Proveedor"
+            ),
+            moneda: encabezados.indexOf("Moneda"),
+            monto: encabezados.indexOf("Monto")
+        };
+
+        if (Object.values(columnas).some(i => i < 0)) {
+
+            throw Error(
+                "No se reconocen las columnas del archivo."
+            );
+        }
+
+        const empresas = new Set();
+        const registros = [];
+
+        for (const fila of filas.slice(1)) {
+
+            const celdas = [...fila.cells]
+                .map(c => c.textContent.trim());
+
+            if (!celdas.length) continue;
+
+            const empresa = celdas[columnas.empresa];
+
+            if (!empresa) continue;
+
+            const moneda = celdas[columnas.moneda];
+
+            if (moneda !== "$" && moneda !== "CLP") {
+
+                throw Error(
+                    "Moneda no admitida: " + moneda
+                );
+            }
+
+            const textoMonto = celdas[columnas.monto];
+
+            if (!/^\d+$/.test(textoMonto || "")) {
+
+                throw Error(
+                    "Formato de monto no reconocido: " +
+                    empresa
+                );
+            }
+
+            const monto = Number(textoMonto);
+
+            if (!Number.isSafeInteger(monto) || monto <= 0) {
+
+                throw Error(
+                    "Monto inválido para " + empresa
+                );
+            }
+
+            const clave = empresa.toUpperCase();
+
+            if (empresas.has(clave)) {
+
+                throw Error(
+                    "Existe más de una oferta de " +
+                    empresa +
+                    ". Revise manualmente el archivo."
+                );
+            }
+
+            empresas.add(clave);
+
+            registros.push({
+                empresa: empresa,
+                nombre: celdas[columnas.nombre],
+                especificacion:
+                    celdas[columnas.especificacion],
+                monto: monto
+            });
+
+        }
+
+        if (!registros.length) {
+
+            throw Error("No se encontraron oferentes.");
+
+        }
+
+        ofertasMP = registros;
+
+        $("estadoExcelMP").textContent =
+            archivo.name + " — " +
+            ofertasMP.length +
+            " oferentes detectados.";
+
+        vistaPreviaMP();
+
+    } catch (error) {
+
+        ofertasMP = [];
+
+        $("estadoExcelMP").textContent =
+            "Error: " + error.message;
+
+    } finally {
+
+        input.value = "";
+
+    }
+
+}
+
+// ==========================================
+// Calcular monto a importar
+// ==========================================
+
+function montoImportadoMP(monto) {
+
+    const iva = Number($("ivaMP").value);
+
+    return Math.round(monto * (1 + iva / 100));
+
+}
+
+// ==========================================
+// Vista previa
+// ==========================================
+
+function vistaPreviaMP() {
+
+    if (!ofertasMP.length) return;
+
+    const seleccionado = $("ivaMP").value !== "";
+
+    $("previewExcelMP").innerHTML = `
+
+        <h3>Vista previa de ofertas</h3>
+
+        <table>
+
+            <tr>
+                <th>N.º</th>
+                <th>Proveedor</th>
+                <th>Oferta original</th>
+                <th>Monto a importar</th>
+            </tr>
+
+            ${ofertasMP.map((r, i) => `
+
+                <tr>
+
+                    <td>${i + 1}</td>
+
+                    <td>${esc(r.empresa)}</td>
+
+                    <td>$${dinero(r.monto)}</td>
+
+                    <td>
+                        ${seleccionado
+                            ? "$" + dinero(
+                                montoImportadoMP(r.monto)
+                            )
+                            : "Pendiente"}
+                    </td>
+
+                </tr>
+
+            `).join("")}
+
+        </table>
+
+    `;
+
+    $("importarExcelMP").disabled = !seleccionado;
+
+}
+
+// ==========================================
+// Incorporar oferentes a SIEL
+// ==========================================
+
+function importarOferentesMP() {
+
+    if (!ofertasMP.length) {
+
+        alert("Primero adjunte el archivo Excel.");
+        return;
+
+    }
+
+    if ($("ivaMP").value === "") {
+
+        alert("Seleccione el tratamiento tributario.");
+        return;
+
+    }
+
+    if (!$("id").value.trim()) {
+
+        alert("Primero ingrese el ID de la licitación.");
+        return;
+
+    }
+
+    const confirmar = confirm(
+
+        "Se importarán " +
+        ofertasMP.length +
+        " oferentes a la licitación " +
+        $("id").value +
+
+        ".\n\nATENCIÓN: se reemplazarán los oferentes " +
+        "actualmente ingresados y sus evaluaciones.\n\n" +
+
+        "Verifique que el Excel corresponda a esta " +
+        "licitación y que el tratamiento tributario " +
+        "sea correcto.\n\n¿Desea continuar?"
+
+    );
+
+    if (!confirmar) return;
+
+    $("oferentes").innerHTML = "";
+
+    ofertasMP.forEach(r => {
+
+        agregar({
+
+            empresa: r.empresa,
+
+            rut: "",
+
+            precio: montoImportadoMP(r.monto),
+
+            ingreso: "",
+
+            estado: "Pendiente",
+
+            exp: 0,
+
+            formal: "",
+
+            integridad: "",
+
+            amon: 0,
+
+            multas: 0,
+
+            garantias: 0,
+
+            terminos: 0,
+
+            obs:
+                "Antecedentes declarados por el oferente " +
+                "(pendientes de revisión):\n\n" +
+
+                "Nombre de la oferta: " +
+                r.nombre +
+
+                "\n\nEspecificaciones del proveedor: " +
+                r.especificacion +
+
+                "\n\nMonto original: $" +
+                dinero(r.monto) +
+
+                "\nTratamiento tributario: " +
+
+                ($("ivaMP").value === "19"
+                    ? "Se agregó IVA 19%"
+                    : "Se mantuvo el monto original")
+
+        });
+
+    });
+
+    $("resultado").textContent =
+        "Oferentes importados. Evaluación pendiente.";
+
+    $("estadoExcelMP").textContent =
+        ofertasMP.length +
+        " oferentes importados correctamente.";
+
+    $("importarExcelMP").disabled = true;
+
+    $("oferentes").scrollIntoView({
+        behavior: "smooth"
+    });
+
+}
+
+</script>
+
 </body>
 </html>
