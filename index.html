@@ -2657,5 +2657,26 @@ const cargarV23=cargar;cargar=function(){cargarV23();refrescarPautaSIEL();};
 const exportarV23=exportar;exportar=function(){try{const e=evaluar();if(e.empate)throw Error('Resuelva el empate antes de emitir el informe definitivo.');exportarV23();}catch(e){alert(e.message);}};
 document.querySelector('header small').textContent='Versión 2.3 · Pauta desde bases administrativas';refrescarPautaSIEL();
 </script>
+<style>
+.siel24-head{display:flex;align-items:center;gap:12px;cursor:pointer;list-style:none;padding:5px 0;font-size:19px;font-weight:bold}.siel24-head::-webkit-details-marker{display:none}.siel24-head:before{content:'▸'}.siel24-fold[open]>.siel24-head:before{content:'▾'}.siel24-status{margin-left:auto;font-size:12px;font-weight:normal;color:#536579;border:1px solid #ccd8e2;border-radius:12px;padding:4px 9px}.siel24-content{padding-top:15px}.siel24-head:focus-visible{outline:2px solid #176b83}
+</style>
+<script>
+(function(){
+ const main=document.querySelector('main');
+ const sectionOf=id=>$(id).closest('section');
+ const api=sectionOf('apiTicket'), general=sectionOf('id'), pauta=sectionOf('basesSIEL'), excel=sectionOf('excelMP'), experiencia=sectionOf('expAnio'), proveedores=sectionOf('oferentes'), resultados=sectionOf('resultado');
+ const ticket=document.createElement('section'), bases=document.createElement('section');
+ ticket.append($('apiTicket').parentElement,api.querySelector('p'));
+ const baseInput=$('basesSIEL'); bases.append(baseInput.previousElementSibling,baseInput,$('estadoBasesSIEL'));
+ const items=[[ticket,'Ticket de acceso a Mercado Público',()=> $('apiTicket').value.trim()?'Ingresado':'Pendiente'],[api,'ID de licitación',()=> $('id').value.trim()&&$('nombre').value.trim()?'Antecedentes registrados':$('apiCodigo').value.trim()?'ID ingresado':'Pendiente'],[bases,'Adjuntar Bases Administrativas',()=> $('fuentePauta').value.trim()?'Fuente registrada':'Pendiente'],[excel,'Importar oferentes',()=> document.querySelectorAll('#oferentes .provider').length?'Oferentes registrados':'Pendiente'],[experiencia,'Configurar criterios de experiencia',()=> $('expRubro').value.trim()&&$('expAnio').value?'Datos registrados':'Incompleto'],[pauta,'Criterios y ponderaciones de evaluación',()=> $('validacionPauta').value==='si'&&$('idPauta').value.trim()===$('id').value.trim()?'Confirmación registrada':'Pendiente de validación'],[general,'Antecedentes generales de la licitación',()=> ['id','nombre','presupuesto','apertura','fecha','responsables'].every(k=>$(k).value.trim())?'Completado':'Incompleto'],[proveedores,'Evaluación individual de oferentes',()=> 'Revisión manual'],[resultados,'Resultados y generación de informes',()=> 'Disponible']];
+ const estados=[];
+ items.forEach(([sec,title,status],i)=>{const old=sec.querySelector(':scope > h2');if(old)old.remove();const d=document.createElement('details');d.className='siel24-fold';d.open=true;const summary=document.createElement('summary');summary.className='siel24-head';summary.append(document.createTextNode((i+1)+'. '+title));const badge=document.createElement('span');badge.className='siel24-status';summary.append(badge);const content=document.createElement('div');content.className='siel24-content';while(sec.firstChild)content.append(sec.firstChild);d.append(summary,content);sec.append(d);main.append(sec);estados.push([badge,status]);});
+ const refresh=()=>estados.forEach(([el,fn])=>{const v=fn();if(el.textContent!==v)el.textContent=v;});
+ main.addEventListener('input',refresh);main.addEventListener('change',refresh);main.addEventListener('click',()=>setTimeout(refresh,0));
+ new MutationObserver(refresh).observe(main,{childList:true,subtree:true,characterData:true});
+ const oldLoad=cargar;cargar=function(){oldLoad();refresh();};
+ document.querySelector('header small').textContent='Versión 2.4 · Flujo de evaluación organizado';refresh();
+})();
+</script>
 </body>
 </html>
