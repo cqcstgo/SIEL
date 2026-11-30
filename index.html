@@ -1,0 +1,205 @@
+
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SIEL | Evaluación de Licitaciones</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#eef2f6;color:#20334a;font-family:Arial,sans-serif}
+header{background:#173b59;color:white;padding:25px}
+header h1{margin:0;font-size:32px}
+main{max-width:1400px;margin:auto;padding:20px}
+section{background:white;border-radius:10px;padding:22px;margin-bottom:20px;box-shadow:0 2px 8px #0001}
+h2{font-size:19px;border-bottom:2px solid #dce5ee;padding-bottom:12px}
+label{display:block;font-size:13px;font-weight:bold;margin-bottom:5px}
+input,select,textarea{width:100%;padding:10px;border:1px solid #bdcbd8;border-radius:5px;background:white;color:#20334a}
+textarea{min-height:65px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:15px}
+button{border:0;border-radius:5px;background:#176b83;color:white;padding:12px 18px;cursor:pointer;margin:5px}
+button:hover{opacity:.85}
+.secondary{background:#536579}
+.danger{background:#a43c3c}
+.provider{border:1px solid #ccd8e2;padding:18px;border-radius:8px;margin:15px 0}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th,td{border:1px solid #d0dae4;padding:10px;text-align:center}
+th{background:#173b59;color:white}
+tr:nth-child(even){background:#f1f5f9}
+.scroll{overflow-x:auto}
+.summary{background:#e8f4f1;padding:18px;border-radius:6px;margin-top:15px}
+small{color:#536579}
+</style>
+</head>
+<body>
+<header>
+<h1>SIEL</h1>
+<p>Sistema de Informes de Evaluación de Licitaciones</p>
+<small style="color:white">Versión 1.0 · Prototipo municipal</small>
+</header>
+<main>
+<section>
+<h2>1. Antecedentes generales</h2>
+<div class="grid">
+<div><label>ID Mercado Público</label><input id="id" placeholder="2460-XXX-LE26"></div>
+<div><label>Nombre de la licitación</label><input id="nombre"></div>
+<div><label>Presupuesto referencial</label><input id="presupuesto" type="number" min="0"></div>
+<div><label>Fecha de apertura</label><input id="apertura" type="date"></div>
+<div><label>Fecha del informe</label><input id="fecha" type="date"></div>
+<div><label>Responsables de evaluación</label><input id="responsables"></div>
+</div>
+</section>
+<section>
+<h2>2. Criterios de evaluación</h2>
+<div class="scroll">
+<table>
+<tr><th>Oferta económica</th><th>Experiencia</th><th>Requisitos formales</th><th>Integridad</th><th>Descuento contractual</th></tr>
+<tr><td>70%</td><td>20%</td><td>5%</td><td>5%</td><td>Máximo 15 puntos</td></tr>
+</table>
+</div>
+</section>
+<section>
+<h2>3. Oferentes</h2>
+<div id="oferentes"></div>
+<button onclick="agregar()">+ Agregar oferente</button>
+</section>
+<section>
+<h2>4. Resultados de evaluación</h2>
+<div id="resultado" class="scroll"></div>
+<button onclick="calcular()">Calcular evaluación</button>
+<button class="secondary" onclick="guardar()">Guardar evaluación</button>
+<button class="secondary" onclick="cargar()">Recuperar evaluación</button>
+<button onclick="exportar()">Descargar informe Word</button>
+<p><small>Los resultados deben ser revisados y validados por los responsables de la evaluación.</small></p>
+</section>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const campos=["id","nombre","presupuesto","apertura","fecha","responsables"];
+const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const dinero=v=>Number(v).toLocaleString("es-CL");
+const puntos=v=>Number(v).toFixed(2).replace(".",",");
+function agregar(d={}){
+const div=document.createElement("div");
+div.className="provider";
+div.innerHTML=`
+<h3>Datos del oferente</h3>
+<div class="grid">
+<div><label>Razón social</label><input data-k="empresa" value="${esc(d.empresa)}"></div>
+<div><label>RUT</label><input data-k="rut" value="${esc(d.rut)}"></div>
+<div><label>Oferta económica neta ($)</label><input data-k="precio" type="number" min="1" value="${esc(d.precio)}"></div>
+<div><label>Fecha y hora de ingreso</label><input data-k="ingreso" type="datetime-local" value="${esc(d.ingreso)}"></div>
+<div><label>Admisibilidad</label><select data-k="estado"><option>Pendiente</option><option>Admisible</option><option>Inadmisible</option></select></div>
+<div><label>Experiencias acreditadas</label><select data-k="exp">${[0,1,2,3,4,5].map(n=>`<option>${n}</option>`).join("")}</select></div>
+<div><label>Requisitos formales</label><select data-k="formal"><option value="">Pendiente</option><option value="5">Adjunta sin observaciones</option><option value="0">Adjunta con observaciones</option><option value="0">No adjunta</option></select></div>
+<div><label>Programa de integridad</label><select data-k="integridad"><option value="">Pendiente</option><option value="5">Acredita programa y difusión</option><option value="0">No acredita</option></select></div>
+<div><label>Amonestaciones</label><input data-k="amon" type="number" min="0" value="${esc(d.amon??0)}"></div>
+<div><label>Multas (-1 punto c/u)</label><input data-k="multas" type="number" min="0" value="${esc(d.multas??0)}"></div>
+<div><label>Cobros de garantía (-2 c/u)</label><input data-k="garantias" type="number" min="0" value="${esc(d.garantias??0)}"></div>
+<div><label>Términos anticipados (-5 c/u)</label><input data-k="terminos" type="number" min="0" value="${esc(d.terminos??0)}"></div>
+</div>
+<p><label>Fundamentos de admisibilidad y evaluación</label><textarea data-k="obs">${esc(d.obs)}</textarea></p>
+<button class="danger" onclick="this.parentElement.remove();calcular()">Eliminar oferente</button>`;
+$("oferentes").appendChild(div);
+div.querySelectorAll("select").forEach(el=>{
+if(d[el.dataset.k]!==undefined)el.value=d[el.dataset.k];
+});
+}
+function datos(){
+return [...document.querySelectorAll(".provider")].map(el=>Object.fromEntries([...el.querySelectorAll("[data-k]")].map(i=>[i.dataset.k,i.value])));
+}
+function evaluar(){
+const todos=datos();
+if(!todos.length)throw Error("Ingrese oferentes.");
+for(const r of todos){
+if(!r.empresa.trim()||r.estado==="Pendiente")throw Error("Complete la identificación y admisibilidad.");
+if(r.estado==="Inadmisible"&&!r.obs.trim())throw Error("Fundamente la inadmisibilidad.");
+if(r.estado==="Admisible"){
+if(!(Number(r.precio)>0)||r.formal===""||r.integridad==="")throw Error("Complete la evaluación de "+r.empresa);
+for(const k of ["amon","multas","garantias","terminos"]){
+if(r[k]===""||!Number.isInteger(Number(r[k]))||Number(r[k])<0)throw Error("Revise las sanciones de "+r.empresa);
+}
+}
+}
+const adm=todos.filter(r=>r.estado==="Admisible");
+const min=Math.min(...adm.map(r=>Number(r.precio)));
+const ranking=adm.map(r=>{
+const oe=min/Number(r.precio)*70;
+const ex=Number(r.exp)*4;
+const rf=Number(r.formal);
+const pi=Number(r.integridad);
+const dc=Math.min(15,Number(r.multas)+2*Number(r.garantias)+5*Number(r.terminos));
+return {...r,oe,ex,rf,pi,dc,total:oe+ex+rf+pi-dc};
+});
+const comparar=(a,b)=>{
+for(const k of ["total","oe","ex","rf","pi"]){
+if(Math.abs(a[k]-b[k])>1e-9)return b[k]-a[k];
+}
+return 0;
+};
+ranking.sort((a,b)=>comparar(a,b)||(a.ingreso&&b.ingreso?a.ingreso.localeCompare(b.ingreso):0));
+const empate=ranking.length>1&&comparar(ranking[0],ranking[1])===0&&ranking.filter(r=>comparar(ranking[0],r)===0).some(r=>!r.ingreso||r!==ranking[0]&&r.ingreso===ranking[0].ingreso);
+return {todos,ranking,empate};
+}
+function tabla(ranking){
+return `<table><tr><th>Oferente</th><th>Oferta neta</th><th>OE</th><th>EX</th><th>RF</th><th>PI</th><th>Descuento</th><th>Total</th></tr>${ranking.map(r=>`<tr><td>${esc(r.empresa)}</td><td>$${dinero(r.precio)}</td><td>${puntos(r.oe)}</td><td>${puntos(r.ex)}</td><td>${puntos(r.rf)}</td><td>${puntos(r.pi)}</td><td>${puntos(r.dc)}</td><td><b>${puntos(r.total)}</b></td></tr>`).join("")}</table>`;
+}
+function conclusion(e){
+return !e.ranking.length?"No existen ofertas admisibles.":e.empate?"Empate pendiente de resolver. Verifique las fechas y horas de ingreso.":"Mayor puntaje: "+e.ranking[0].empresa+" — "+puntos(e.ranking[0].total)+" puntos. Resultado sujeto a validación.";
+}
+function calcular(){
+try{
+const e=evaluar();
+$("resultado").innerHTML=tabla(e.ranking)+`<div class="summary">${esc(conclusion(e))}</div>`;
+}catch(err){$("resultado").textContent=err.message;}
+}
+function guardar(){
+try{
+localStorage.setItem("SIEL",JSON.stringify({general:Object.fromEntries(campos.map(k=>[k,$(k).value])),oferentes:datos()}));
+alert("Evaluación guardada en este navegador.");
+}catch(e){alert("No se pudo guardar.");}
+}
+function cargar(){
+const s=localStorage.getItem("SIEL");
+if(!s)return alert("No hay evaluaciones guardadas.");
+const d=JSON.parse(s);
+campos.forEach(k=>$(k).value=d.general[k]??"");
+$("oferentes").innerHTML="";
+d.oferentes.forEach(agregar);
+calcular();
+}
+function exportar(){
+try{
+const e=evaluar();
+if(!$("id").value||!$("nombre").value)throw Error("Complete los antecedentes generales.");
+const html=`<html><head><meta charset="UTF-8"><style>body{font-family:Arial;font-size:11pt}h1,h2{color:#173b59}table{border-collapse:collapse;width:100%}td,th{border:1px solid #999;padding:6px}th{background:#dce8f2}</style></head><body>
+<h1>INFORME DE EVALUACIÓN</h1>
+<h2>1. Antecedentes generales</h2>
+<p>ID: ${esc($("id").value)}</p>
+<p>Licitación: ${esc($("nombre").value)}</p>
+<p>Presupuesto referencial: $${dinero($("presupuesto").value)}</p>
+<p>Apertura: ${esc($("apertura").value)}</p>
+<p>Fecha del informe: ${esc($("fecha").value)}</p>
+<h2>2. Ofertas recibidas y admisibilidad</h2>
+${e.todos.map(r=>`<p><b>${esc(r.empresa)}</b> — RUT: ${esc(r.rut)} — ${esc(r.estado)}</p><p>Oferta neta: $${dinero(r.precio)}</p><p>Fundamentos: ${esc(r.obs)}</p>`).join("")}
+<h2>3. Metodología de evaluación</h2>
+<p>Oferta económica: 70%. Experiencia: 20%. Requisitos formales: 5%. Programa de integridad: 5%.</p>
+<p>Comportamiento contractual: descuento máximo de 15 puntos, considerando los últimos 24 meses desde la apertura.</p>
+<h2>4. Evaluación individual</h2>
+${e.ranking.map(r=>`<h3>${esc(r.empresa)}</h3><p>Experiencias acreditadas: ${esc(r.exp)}. Puntaje: ${puntos(r.ex)}.</p><p>Requisitos formales: ${puntos(r.rf)}. Integridad: ${puntos(r.pi)}.</p><p>Amonestaciones: ${esc(r.amon)}; multas: ${esc(r.multas)}; garantías: ${esc(r.garantias)}; términos anticipados: ${esc(r.terminos)}.</p><p>Descuento: ${puntos(r.dc)} puntos.</p>`).join("")}
+<h2>5. Cuadro resumen</h2>${tabla(e.ranking)}
+<h2>6. Resultado de la evaluación</h2><p>${esc(conclusion(e))}</p>
+<h2>7. Responsables de la evaluación</h2>
+<p>${esc($("responsables").value)}</p><br><p>__________________________</p><p>Firma</p>
+<p>Borrador sujeto a revisión.</p></body></html>`;
+const blob=new Blob(["\ufeff",html],{type:"application/msword"});
+const url=URL.createObjectURL(blob);
+const a=document.createElement("a");
+a.href=url;a.download="Informe_"+$("id").value+".doc";
+a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+}catch(err){alert(err.message);}
+}
+agregar();
+</script>
+</body>
+</html>
