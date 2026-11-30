@@ -124,10 +124,10 @@ if(r[k]===""||!Number.isInteger(Number(r[k]))||Number(r[k])<0)throw Error("Revis
 const adm=todos.filter(r=>r.estado==="Admisible");
 const min=Math.min(...adm.map(r=>Number(r.precio)));
 const ranking=adm.map(r=>{
-const oe=min/Number(r.precio)*70;
-const ex=Number(r.exp)*4;
-const rf=Number(r.formal);
-const pi=Number(r.integridad);
+const oe=min/Number(r.precio)*pautaSIEL()[0];
+const ex=Number(r.exp)*pautaSIEL()[1]/5;
+const rf=Number(r.formal)/5*pautaSIEL()[2];
+const pi=Number(r.integridad)/5*pautaSIEL()[3];
 const dc=Math.min(15,Number(r.multas)+2*Number(r.garantias)+5*Number(r.terminos));
 return {...r,oe,ex,rf,pi,dc,total:oe+ex+rf+pi-dc};
 });
@@ -183,7 +183,7 @@ const html=`<html><head><meta charset="UTF-8"><style>body{font-family:Arial;font
 <h2>2. Ofertas recibidas y admisibilidad</h2>
 ${e.todos.map(r=>`<p><b>${esc(r.empresa)}</b> — RUT: ${esc(r.rut)} — ${esc(r.estado)}</p><p>Oferta neta: $${dinero(r.precio)}</p><p>Fundamentos: ${esc(r.obs)}</p>`).join("")}
 <h2>3. Metodología de evaluación</h2>
-<p>Oferta económica: 70%. Experiencia: 20%. Requisitos formales: 5%. Programa de integridad: 5%.</p>
+<p>${textoPautaSIEL()}</p>
 <p>Comportamiento contractual: descuento máximo de 15 puntos, considerando los últimos 24 meses desde la apertura.</p>
 <h2>4. Evaluación individual</h2>
 ${e.ranking.map(r=>`<h3>${esc(r.empresa)}</h3><p>Experiencias acreditadas: ${esc(r.exp)}. Puntaje: ${puntos(r.ex)}.</p><p>Requisitos formales: ${puntos(r.rf)}. Integridad: ${puntos(r.pi)}.</p><p>Amonestaciones: ${esc(r.amon)}; multas: ${esc(r.multas)}; garantías: ${esc(r.garantias)}; términos anticipados: ${esc(r.terminos)}.</p><p>Descuento: ${puntos(r.dc)} puntos.</p>`).join("")}
@@ -476,8 +476,8 @@ function actualizarExperiencia(provider) {
     panel.querySelector(".exp-score").textContent =
         "Experiencias válidas: " + validas +
         " de 5 | Puntaje base: " + validas * 20 +
-        " | Puntaje ponderado: " + validas * 4 +
-        " de 20 puntos";
+        " | Puntaje ponderado: " + validas * (Number($("peso1")?.value || 0)/5) +
+        " de " + ($("peso1")?.value || "pendiente") + " puntos";
 
     $("resultado").textContent =
         "Existen cambios. Presione Calcular evaluación.";
@@ -901,8 +901,8 @@ actualizarExperiencia = function(provider) {
     panel.querySelector(".exp-score").textContent =
         "Experiencias válidas: " + validas +
         " de 5 | Puntaje base: " + validas * 20 +
-        " | Puntaje ponderado: " + validas * 4 +
-        " de 20 puntos";
+        " | Puntaje ponderado: " + validas * (Number($("peso1")?.value || 0)/5) +
+        " de " + ($("peso1")?.value || "pendiente") + " puntos";
 
     $("resultado").textContent =
         "Existen cambios. Presione Calcular evaluación.";
@@ -2148,7 +2148,7 @@ function preMonto(valor) {
 function preFormal(valor) {
 
     if (valor === "5") {
-        return "Adjunta sin observaciones (5 puntos)";
+        return "Adjunta sin observaciones";
     }
 
     if (valor === "0") {
@@ -2161,7 +2161,7 @@ function preFormal(valor) {
 function preIntegridad(valor) {
 
     if (valor === "5") {
-        return "Acredita programa y difusión (5 puntos)";
+        return "Acredita programa y difusión";
     }
 
     if (valor === "0") {
@@ -2424,22 +2424,22 @@ function exportarPreinforme() {
 
             <tr>
                 <td>Oferta económica</td>
-                <td>70%</td>
+                <td>${pesoTextoSIEL(0)}</td>
             </tr>
 
             <tr>
                 <td>Experiencia</td>
-                <td>20%</td>
+                <td>${pesoTextoSIEL(1)}</td>
             </tr>
 
             <tr>
                 <td>Requisitos formales</td>
-                <td>5%</td>
+                <td>${pesoTextoSIEL(2)}</td>
             </tr>
 
             <tr>
                 <td>Programa de integridad</td>
-                <td>5%</td>
+                <td>${pesoTextoSIEL(3)}</td>
             </tr>
 
             <tr>
@@ -2632,5 +2632,30 @@ function exportarPreinforme() {
 
 </script>
 
+
+<script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+<script>
+const nombresPautaSIEL=['Oferta económica','Experiencia','Cumplimiento de requisitos formales','Programa de integridad'];
+const seccionPauta=[...document.querySelectorAll('section')].find(s=>s.querySelector('h2')?.textContent==='2. Criterios de evaluación');
+seccionPauta.innerHTML=`<h2>2. Criterios de evaluación</h2><label>Importar bases administrativas (.docx)</label><input type="file" accept=".docx" id="basesSIEL"><p id="estadoBasesSIEL">Sin bases importadas.</p><div class="grid">${nombresPautaSIEL.map((n,i)=>`<div><label>${n} (%)</label><input id="peso${i}" type="number" min="0" max="100" step="any"></div>`).join('')}</div><label>ID de las bases</label><input id="idPauta"><label>Fuente de la pauta</label><input id="fuentePauta"><p id="totalPauta"></p><label>Confirmación de metodología</label><select id="validacionPauta"><option value="">Pendiente</option><option value="si">Confirmo que las bases vigentes y sus aclaraciones utilizan la metodología compatible indicada abajo</option></select><p>Metodología compatible: menor precio / precio evaluado; experiencia 0 a 5 en escala lineal; requisitos formales e integridad binarios; descuentos 0/1/2/5 por sanción, máximo 15 puntos en 24 meses; desempate OE, EX, RF, PI y fecha de ingreso. Si las bases difieren, no confirme: esta versión no calcula esa pauta.</p>`;
+campos.push('peso0','peso1','peso2','peso3','idPauta','fuentePauta','validacionPauta');
+function pautaSIEL(){return nombresPautaSIEL.map((_,i)=>Number($('peso'+i).value));}
+function pesoTextoSIEL(i){const v=$('peso'+i).value;return v===''?'Pendiente':esc(v)+'%';}
+function textoPautaSIEL(){return nombresPautaSIEL.map((n,i)=>n+': '+pesoTextoSIEL(i)).join('; ')+'. Fuente: '+esc($('fuentePauta').value||'Pendiente');}
+function refrescarPautaSIEL(){ $('totalPauta').textContent='Total: '+pautaSIEL().reduce((a,b)=>a+b,0)+'%'; }
+function invalidarPautaSIEL(){ $('validacionPauta').value=''; refrescarPautaSIEL(); $('resultado').textContent='Pauta pendiente de validación.'; }
+for(const k of ['peso0','peso1','peso2','peso3','idPauta','fuentePauta','id']) $(k).addEventListener('input',invalidarPautaSIEL);
+$('basesSIEL').addEventListener('change',async function(){
+ invalidarPautaSIEL(); for(let i=0;i<4;i++) $('peso'+i).value=''; $('idPauta').value=''; $('fuentePauta').value='';
+ try{const f=this.files[0];if(!f)return; if(typeof JSZip==='undefined')throw Error('No se cargó la biblioteca ZIP.');const zip=await JSZip.loadAsync(await f.arrayBuffer());const xml=await zip.file('word/document.xml').async('string');const doc=new DOMParser().parseFromString(xml,'application/xml');const ns='http://schemas.openxmlformats.org/wordprocessingml/2006/main';const els=(e,n)=>Array.from(e.getElementsByTagNameNS(ns,n));const txt=e=>els(e,'t').map(t=>t.textContent).join('');const norm=t=>t.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();const ids=[...new Set(els(doc,'p').flatMap(p=>txt(p).match(/\b\d+-\d+-[A-Z]{2}\d{2}\b/g)||[]))];if(ids.length!==1)throw Error('No se pudo identificar un ID único.');if($('id').value&&$('id').value.trim()!==ids[0])throw Error('Las bases pertenecen a '+ids[0]+', no a la licitación activa.');const candidatos=[];for(const t of els(doc,'tbl')){const valores=[null,null,null,null];let desconocido=false;for(const r of els(t,'tr')){const c=els(r,'tc').map(txt);if(c.length!==2)continue;const m=c[1].trim().match(/^(\d+(?:[.,]\d+)?)\s*%$/);if(!m)continue;const n=norm(c[0]).replace(/^\d+[.)]\s*/,'');if(/total/.test(n))continue;const i=[/^oferta economica$/, /^experiencia(?: del oferente)?$/, /^cumplimiento de (?:los )?requisitos formales$/, /^programa de integridad$/].findIndex(re=>re.test(n));if(i<0||valores[i]!==null){desconocido=true;continue;}valores[i]=Number(m[1].replace(',','.'));}if(!desconocido&&valores.every(v=>v!==null)&&Math.abs(valores.reduce((a,b)=>a+b,0)-100)<1e-8)candidatos.push(valores);}
+ if(candidatos.length!==1)throw Error('No se encontró una única pauta compatible de cuatro criterios.');if(!$('id').value)$('id').value=ids[0];$('idPauta').value=ids[0];$('fuentePauta').value=f.name;candidatos[0].forEach((v,i)=>$('peso'+i).value=v);$('estadoBasesSIEL').textContent='Ponderaciones extraídas. Revise fórmulas y confirme la metodología.';
+ }catch(e){$('estadoBasesSIEL').textContent=e.message;}finally{refrescarPautaSIEL();this.value='';}
+});
+const evaluarV23=evaluar;
+evaluar=function(){const w=pautaSIEL();if($('validacionPauta').value!=='si'||!$('id').value.trim()||$('idPauta').value.trim()!==$('id').value.trim()||!$('fuentePauta').value.trim()||w.some((v,i)=>$('peso'+i).value===''||!Number.isFinite(v)||v<0||v>100)||Math.abs(w.reduce((a,b)=>a+b,0)-100)>1e-8)throw Error('Valide la pauta de evaluación de esta licitación antes de calcular.');return evaluarV23();};
+const cargarV23=cargar;cargar=function(){cargarV23();refrescarPautaSIEL();};
+const exportarV23=exportar;exportar=function(){try{const e=evaluar();if(e.empate)throw Error('Resuelva el empate antes de emitir el informe definitivo.');exportarV23();}catch(e){alert(e.message);}};
+document.querySelector('header small').textContent='Versión 2.3 · Pauta desde bases administrativas';refrescarPautaSIEL();
+</script>
 </body>
 </html>
