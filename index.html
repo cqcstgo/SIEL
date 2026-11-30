@@ -2086,5 +2086,551 @@ function importarOferentesMP() {
 
 </script>
 
+<script>
+// ==========================================
+// SIEL v2.2
+// Generación de preinforme de evaluación
+// ==========================================
+
+(function () {
+
+    const boton = document.createElement("button");
+
+    boton.textContent = "Descargar preinforme Word";
+
+    boton.style.background = "#b47b21";
+
+    boton.onclick = exportarPreinforme;
+
+    const botonInforme = document.querySelector(
+        'button[onclick="exportar()"]'
+    );
+
+    botonInforme.before(boton);
+
+    document.querySelector("header small").textContent =
+        "Versión 2.2 · Generación de preinformes";
+
+})();
+
+// ==========================================
+// Mostrar campos incompletos
+// ==========================================
+
+function preTexto(valor) {
+
+    if (
+        valor === undefined ||
+        valor === null ||
+        String(valor).trim() === ""
+    ) {
+        return "Pendiente";
+    }
+
+    return esc(valor);
+}
+
+function preMonto(valor) {
+
+    if (
+        valor === undefined ||
+        valor === null ||
+        String(valor).trim() === "" ||
+        !Number.isFinite(Number(valor)) ||
+        Number(valor) <= 0
+    ) {
+        return "Pendiente";
+    }
+
+    return "$" + dinero(valor);
+}
+
+function preFormal(valor) {
+
+    if (valor === "5") {
+        return "Adjunta sin observaciones (5 puntos)";
+    }
+
+    if (valor === "0") {
+        return "No obtiene puntaje (0 puntos)";
+    }
+
+    return "Pendiente de evaluación";
+}
+
+function preIntegridad(valor) {
+
+    if (valor === "5") {
+        return "Acredita programa y difusión (5 puntos)";
+    }
+
+    if (valor === "0") {
+        return "No acredita (0 puntos)";
+    }
+
+    return "Pendiente de evaluación";
+}
+
+// ==========================================
+// Detalle preliminar de experiencia
+// ==========================================
+
+function preExperiencias(r) {
+
+    const experiencias = r.experiencias || [];
+
+    return `
+
+        <p>
+            <b>Formulario N.º 1:</b>
+            ${preTexto(r.formExp)}
+        </p>
+
+        <table>
+
+            <tr>
+                <th>N.º</th>
+                <th>Mandante y RUT</th>
+                <th>Nombre y objeto del contrato</th>
+                <th>Monto contratado</th>
+                <th>Medio de verificación</th>
+                <th>Resultado</th>
+                <th>Observaciones</th>
+            </tr>
+
+            ${experiencias.map((e, i) => `
+
+                <tr>
+
+                    <td>${i + 1}</td>
+
+                    <td>
+                        ${preTexto(e.cliente)}<br>
+                        ${preTexto(e.rutCliente)}
+                    </td>
+
+                    <td>${preTexto(e.objeto)}</td>
+
+                    <td>${preMonto(e.monto)}</td>
+
+                    <td>
+                        ${preTexto(e.medio)}<br>
+                        ${preTexto(e.respaldo)}
+                    </td>
+
+                    <td>${preTexto(e.resultado)}</td>
+
+                    <td>${preTexto(e.observacion)}</td>
+
+                </tr>
+
+            `).join("")}
+
+        </table>
+
+        <p>
+            Experiencias marcadas como acreditadas:
+            ${
+                r.formExp === "Presentado"
+                    ? experiencias.filter(
+                        e => e.resultado === "Acredita"
+                      ).length
+                    : "Pendiente de revisión"
+            }
+        </p>
+
+    `;
+}
+
+// ==========================================
+// Generar preinforme Word
+// No requiere ejecutar evaluar()
+// ==========================================
+
+function exportarPreinforme() {
+
+    try {
+
+        const oferentes = datos().filter(
+            r => r.empresa.trim() !== "" ||
+                 r.rut.trim() !== "" ||
+                 r.precio !== "" ||
+                 r.obs.trim() !== ""
+        );
+
+        const id = $("id").value.trim();
+
+        const html = `
+
+        <html>
+
+        <head>
+
+            <meta charset="UTF-8">
+
+            <style>
+
+                body {
+                    font-family: Arial;
+                    font-size: 10pt;
+                    color: #20334a;
+                }
+
+                h1 {
+                    text-align: center;
+                    font-size: 18pt;
+                    color: #173b59;
+                }
+
+                h2 {
+                    font-size: 13pt;
+                    color: #173b59;
+                    border-bottom: 1px solid #999;
+                    padding-bottom: 5px;
+                }
+
+                h3 {
+                    font-size: 11pt;
+                    color: #173b59;
+                }
+
+                table {
+                    border-collapse: collapse;
+                    width: 100%;
+                    font-size: 9pt;
+                    margin-bottom: 15px;
+                }
+
+                th, td {
+                    border: 1px solid #999;
+                    padding: 6px;
+                    vertical-align: top;
+                }
+
+                th {
+                    background: #dce8f2;
+                }
+
+                .advertencia {
+                    border: 1px solid #b47b21;
+                    background: #fff2d9;
+                    padding: 12px;
+                    text-align: center;
+                    font-weight: bold;
+                }
+
+            </style>
+
+        </head>
+
+        <body>
+
+        <h1>PREINFORME DE EVALUACIÓN</h1>
+
+        <div class="advertencia">
+
+            BORRADOR DE TRABAJO<br>
+
+            EVALUACIÓN EN PROCESO<br>
+
+            NO CONSTITUYE PROPUESTA DE ADJUDICACIÓN
+
+        </div>
+
+        <h2>1. Antecedentes generales</h2>
+
+        <table>
+
+            <tr>
+                <th>ID Mercado Público</th>
+                <td>${preTexto(id)}</td>
+            </tr>
+
+            <tr>
+                <th>Nombre de la licitación</th>
+                <td>${preTexto($("nombre").value)}</td>
+            </tr>
+
+            <tr>
+                <th>Presupuesto referencial</th>
+                <td>${preMonto($("presupuesto").value)}</td>
+            </tr>
+
+            <tr>
+                <th>Fecha de apertura</th>
+                <td>${preTexto($("apertura").value)}</td>
+            </tr>
+
+            <tr>
+                <th>Fecha del informe</th>
+                <td>${preTexto($("fecha").value)}</td>
+            </tr>
+
+            <tr>
+                <th>Responsables de evaluación</th>
+                <td>${preTexto($("responsables").value)}</td>
+            </tr>
+
+        </table>
+
+        <h2>2. Ofertas recibidas</h2>
+
+        <p>
+            Cantidad de oferentes registrados:
+            ${oferentes.length}
+        </p>
+
+        <table>
+
+            <tr>
+                <th>N.º</th>
+                <th>Razón social</th>
+                <th>RUT</th>
+                <th>Oferta económica IVA incluido</th>
+                <th>Fecha y hora de ingreso</th>
+                <th>Admisibilidad</th>
+            </tr>
+
+            ${oferentes.map((r, i) => `
+
+                <tr>
+
+                    <td>${i + 1}</td>
+
+                    <td>${preTexto(r.empresa)}</td>
+
+                    <td>${preTexto(r.rut)}</td>
+
+                    <td>${preMonto(r.precio)}</td>
+
+                    <td>${preTexto(r.ingreso)}</td>
+
+                    <td>${preTexto(r.estado)}</td>
+
+                </tr>
+
+            `).join("")}
+
+        </table>
+
+        <h2>3. Criterios de evaluación</h2>
+
+        <table>
+
+            <tr>
+                <th>Criterio</th>
+                <th>Ponderación</th>
+            </tr>
+
+            <tr>
+                <td>Oferta económica</td>
+                <td>70%</td>
+            </tr>
+
+            <tr>
+                <td>Experiencia</td>
+                <td>20%</td>
+            </tr>
+
+            <tr>
+                <td>Requisitos formales</td>
+                <td>5%</td>
+            </tr>
+
+            <tr>
+                <td>Programa de integridad</td>
+                <td>5%</td>
+            </tr>
+
+            <tr>
+                <td>Comportamiento contractual</td>
+                <td>Descuento máximo de 15 puntos</td>
+            </tr>
+
+        </table>
+
+        <h2>4. Evaluación preliminar de oferentes</h2>
+
+        ${oferentes.map((r, i) => `
+
+            <h3>
+                4.${i + 1}. ${preTexto(r.empresa)}
+            </h3>
+
+            <p>
+                <b>RUT:</b> ${preTexto(r.rut)}
+            </p>
+
+            <p>
+                <b>Admisibilidad:</b>
+                ${preTexto(r.estado)}
+            </p>
+
+            <p>
+                <b>Oferta económica IVA incluido:</b>
+                ${preMonto(r.precio)}
+            </p>
+
+            <p>
+                <b>Requisitos formales:</b>
+                ${preFormal(r.formal)}
+            </p>
+
+            <p>
+                <b>Programa de integridad:</b>
+                ${preIntegridad(r.integridad)}
+            </p>
+
+            <p>
+                <b>Comportamiento contractual:</b>
+                Antecedentes registrados, sujetos a verificación.
+            </p>
+
+            <table>
+
+                <tr>
+                    <th>Amonestaciones</th>
+                    <th>Multas</th>
+                    <th>Cobros de garantía</th>
+                    <th>Términos anticipados</th>
+                </tr>
+
+                <tr>
+                    <td>${preTexto(r.amon)}</td>
+                    <td>${preTexto(r.multas)}</td>
+                    <td>${preTexto(r.garantias)}</td>
+                    <td>${preTexto(r.terminos)}</td>
+                </tr>
+
+            </table>
+
+            <p>
+                <b>Observaciones y fundamentos:</b>
+            </p>
+
+            <p>
+                ${preTexto(r.obs).replace(/\n/g, "<br>")}
+            </p>
+
+            <h3>Evaluación de experiencia</h3>
+
+            ${preExperiencias(r)}
+
+        `).join("")}
+
+        <h2>5. Cuadro resumen preliminar</h2>
+
+        <table>
+
+            <tr>
+                <th>Oferente</th>
+                <th>Oferta económica</th>
+                <th>Admisibilidad</th>
+                <th>Formulario experiencia</th>
+                <th>Requisitos formales</th>
+                <th>Integridad</th>
+                <th>Puntaje final</th>
+            </tr>
+
+            ${oferentes.map(r => `
+
+                <tr>
+
+                    <td>${preTexto(r.empresa)}</td>
+
+                    <td>${preMonto(r.precio)}</td>
+
+                    <td>${preTexto(r.estado)}</td>
+
+                    <td>${preTexto(r.formExp)}</td>
+
+                    <td>${preFormal(r.formal)}</td>
+
+                    <td>${preIntegridad(r.integridad)}</td>
+
+                    <td>Pendiente</td>
+
+                </tr>
+
+            `).join("")}
+
+        </table>
+
+        <h2>6. Conclusión preliminar</h2>
+
+        <p>
+
+            El presente documento corresponde a un
+            preinforme de evaluación, elaborado sobre
+            la base de los antecedentes registrados
+            a la fecha de su emisión.
+
+        </p>
+
+        <p>
+
+            Los antecedentes, verificaciones y puntajes
+            se encuentran sujetos a revisión, modificación
+            y validación por parte de los responsables
+            de la evaluación.
+
+        </p>
+
+        <p>
+
+            Este documento no constituye un informe
+            definitivo de evaluación ni una propuesta
+            de adjudicación.
+
+        </p>
+
+        <h2>7. Responsables de evaluación</h2>
+
+        <p>${preTexto($("responsables").value)}</p>
+
+        <p>Documento de trabajo.</p>
+
+        </body>
+
+        </html>
+
+        `;
+
+        const blob = new Blob(
+            ["\ufeff", html],
+            {type: "application/msword"}
+        );
+
+        const url = URL.createObjectURL(blob);
+
+        const enlace = document.createElement("a");
+
+        enlace.href = url;
+
+        enlace.download =
+            "Preinforme_" +
+            (id || "Sin_ID") +
+            ".doc";
+
+        enlace.click();
+
+        setTimeout(
+            () => URL.revokeObjectURL(url),
+            1000
+        );
+
+    } catch (error) {
+
+        alert(
+            "No se pudo generar el preinforme: " +
+            error.message
+        );
+
+    }
+
+}
+
+</script>
+
 </body>
 </html>
