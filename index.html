@@ -1063,5 +1063,530 @@ document.querySelectorAll(".provider")
 });
 
 </script>
+  
+<style>
+.api-panel {
+    border-top: 4px solid #176b83;
+}
+
+.api-estado {
+    padding: 14px;
+    margin-top: 12px;
+    border-radius: 6px;
+    background: #eef2f6;
+    white-space: pre-wrap;
+}
+
+.api-exito {
+    background: #e0f1ec;
+    color: #176347;
+}
+
+.api-error {
+    background: #fce8e8;
+    color: #a43c3c;
+}
+
+.api-panel button {
+    margin-top: 15px;
+}
+
+.api-detalle {
+    margin-top: 15px;
+    line-height: 1.7;
+}
+</style>
+
+<script>
+// ==========================================
+// SIEL v2.0
+// Integración API Mercado Público
+// ==========================================
+
+document.querySelector("header small").textContent =
+    "Versión 2.0 · Integración Mercado Público";
+
+const panelAPI = document.createElement("section");
+
+panelAPI.className = "api-panel";
+
+panelAPI.innerHTML = `
+<h2>Conexión con Mercado Público</h2>
+
+<div class="grid">
+
+    <div>
+        <label>Ticket de acceso API</label>
+        <input id="apiTicket"
+            type="password"
+            autocomplete="off"
+            placeholder="Ingrese su ticket personal">
+    </div>
+
+    <div>
+        <label>ID de la licitación</label>
+        <input id="apiCodigo"
+            placeholder="Ejemplo: 2460-159-LE26">
+    </div>
+
+</div>
+
+<button id="apiConsultar"
+    onclick="consultarMercadoPublico()">
+    Consultar Mercado Público
+</button>
+
+<button class="secondary"
+    onclick="abrirConsultaAPI()">
+    Abrir consulta en navegador
+</button>
+
+<button class="secondary"
+    onclick="document.getElementById('apiArchivo').click()">
+    Importar archivo JSON
+</button>
+
+<input id="apiArchivo"
+    type="file"
+    accept=".json,application/json"
+    style="display:none"
+    onchange="importarJSONMercadoPublico(this)">
+
+<div id="apiEstado" class="api-estado">
+    Ingrese su ticket y el ID de la licitación.
+</div>
+
+<div id="apiDetalle" class="api-detalle"></div>
+
+<p>
+    <small>
+        El ticket no se incorpora al código de GitHub
+        ni al almacenamiento local de SIEL.
+        Los antecedentes importados deben ser revisados
+        por el evaluador.
+    </small>
+</p>
+`;
+
+document.querySelector("main").prepend(panelAPI);
+
+// ==========================================
+// Mensajes de estado
+// ==========================================
+
+function mensajeAPI(texto, tipo = "") {
+
+    const elemento = $("apiEstado");
+
+    elemento.textContent = texto;
+
+    elemento.className = "api-estado";
+
+    if (tipo === "exito") {
+        elemento.classList.add("api-exito");
+    }
+
+    if (tipo === "error") {
+        elemento.classList.add("api-error");
+    }
+}
+
+// ==========================================
+// Construir dirección de consulta
+// ==========================================
+
+function direccionAPI() {
+
+    const ticket = $("apiTicket").value.trim();
+
+    const codigo = (
+        $("apiCodigo").value.trim() ||
+        $("id").value.trim()
+    ).toUpperCase();
+
+    if (!ticket) {
+        throw Error("Ingrese su ticket de Mercado Público.");
+    }
+
+    if (!codigo) {
+        throw Error("Ingrese el ID de la licitación.");
+    }
+
+    const url = new URL(
+        "https://api.mercadopublico.cl/servicios/v1/publico/licitaciones.json"
+    );
+
+    url.searchParams.set("codigo", codigo);
+    url.searchParams.set("ticket", ticket);
+
+    return url.toString();
+}
+
+// ==========================================
+// Consulta directa a Mercado Público
+// ==========================================
+
+async function consultarMercadoPublico() {
+
+    const boton = $("apiConsultar");
+
+    try {
+
+        const url = direccionAPI();
+
+        boton.disabled = true;
+
+        mensajeAPI("Consultando Mercado Público...");
+
+        const respuesta = await fetch(url, {
+            method: "GET",
+            cache: "no-store",
+            credentials: "omit",
+            referrerPolicy: "no-referrer"
+        });
+
+        if (!respuesta.ok) {
+            throw Error(
+                "Mercado Público respondió con error HTTP " +
+                respuesta.status
+            );
+        }
+
+        const json = await respuesta.json();
+
+        procesarLicitacionAPI(json);
+
+    } catch (error) {
+
+        mensajeAPI(
+            "No fue posible completar la consulta. " +
+            "Verifique el ticket y el ID de la licitación. " +
+            "Si el navegador bloquea la conexión directa, " +
+            "utilice Abrir consulta en navegador, " +
+            "guarde el JSON e impórtelo en SIEL.",
+            "error"
+        );
+
+    } finally {
+
+        boton.disabled = false;
+
+    }
+}
+
+// ==========================================
+// Alternativa de consulta en navegador
+// ==========================================
+
+function abrirConsultaAPI() {
+
+    try {
+
+        window.open(
+            direccionAPI(),
+            "_blank",
+            "noopener,noreferrer"
+        );
+
+        mensajeAPI(
+            "Guarde el archivo JSON de Mercado Público " +
+            "y luego presione Importar archivo JSON."
+        );
+
+    } catch (error) {
+
+        mensajeAPI(error.message, "error");
+
+    }
+}
+
+// ==========================================
+// Importación de archivo JSON
+// ==========================================
+
+async function importarJSONMercadoPublico(input) {
+
+    try {
+
+        const archivo = input.files[0];
+
+        if (!archivo) return;
+
+        const contenido = await archivo.text();
+
+        const json = JSON.parse(contenido);
+
+        procesarLicitacionAPI(json);
+
+    } catch (error) {
+
+        mensajeAPI(
+            "No se pudo importar el archivo: " +
+            error.message,
+            "error"
+        );
+
+    } finally {
+
+        input.value = "";
+
+    }
+}
+
+// ==========================================
+// Fecha local del informe
+// ==========================================
+
+function fechaLocalSIEL() {
+
+    const hoy = new Date();
+
+    const anio = hoy.getFullYear();
+
+    const mes = String(
+        hoy.getMonth() + 1
+    ).padStart(2, "0");
+
+    const dia = String(
+        hoy.getDate()
+    ).padStart(2, "0");
+
+    return anio + "-" + mes + "-" + dia;
+}
+
+// ==========================================
+// Formato de fechas Mercado Público
+// ==========================================
+
+function fechaAPI(valor) {
+
+    if (!valor) return "No informada";
+
+    const partes = String(valor).match(
+        /^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2}))?/
+    );
+
+    if (!partes) return String(valor);
+
+    return partes[3] + "/" +
+           partes[2] + "/" +
+           partes[1] +
+           (partes[4]
+               ? " " + partes[4] + ":" + partes[5]
+               : "");
+}
+
+// ==========================================
+// Procesar datos de la licitación
+// ==========================================
+
+function procesarLicitacionAPI(json) {
+
+    if (!Array.isArray(json.Listado) ||
+        json.Listado.length !== 1) {
+
+        throw Error(
+            "El archivo debe contener exactamente una licitación."
+        );
+    }
+
+    const lic = json.Listado[0];
+
+    if (!lic.CodigoExterno || !lic.Nombre) {
+
+        throw Error(
+            "La respuesta no contiene una licitación válida."
+        );
+    }
+
+    const codigoActual = $("id").value.trim();
+
+    const existenOferentes = datos().some(
+        r => r.empresa.trim() !== ""
+    );
+
+    if (existenOferentes &&
+        codigoActual.toUpperCase() !==
+        lic.CodigoExterno.toUpperCase()) {
+
+        throw Error(
+            "Existen oferentes ingresados para otra licitación. " +
+            "Guarde su evaluación antes de iniciar una nueva."
+        );
+    }
+
+    const confirmar = confirm(
+        "¿Desea importar los antecedentes de la licitación " +
+        lic.CodigoExterno + "?\n\n" +
+        lic.Nombre +
+        "\n\nSe actualizarán los antecedentes generales."
+    );
+
+    if (!confirmar) {
+
+        mensajeAPI("Importación cancelada.");
+
+        return;
+    }
+
+    // Identificación de la licitación
+
+    $("id").value = lic.CodigoExterno;
+
+    $("apiCodigo").value = lic.CodigoExterno;
+
+    $("nombre").value = lic.Nombre;
+
+    // Presupuesto estimado
+
+    const monto = Number(lic.MontoEstimado);
+
+    $("presupuesto").value =
+        lic.Moneda === "CLP" &&
+        Number.isFinite(monto) &&
+        monto > 0
+            ? monto
+            : "";
+
+    // Fecha de apertura económica
+
+    const fechas = lic.Fechas || {};
+
+    const apertura =
+        fechas.FechaActoAperturaEconomica ||
+        fechas.FechaActoAperturaTecnica ||
+        "";
+
+    $("apertura").value =
+        apertura ? apertura.substring(0, 10) : "";
+
+    // Fecha del informe, si está vacía
+
+    if (!$("fecha").value) {
+
+        $("fecha").value = fechaLocalSIEL();
+
+    }
+
+    // Información complementaria
+
+    const comprador = lic.Comprador || {};
+
+    $("apiDetalle").innerHTML = `
+
+        <h3>Antecedentes recuperados</h3>
+
+        <table>
+
+            <tr>
+                <th>Antecedente</th>
+                <th>Información Mercado Público</th>
+            </tr>
+
+            <tr>
+                <td>ID licitación</td>
+                <td>${esc(lic.CodigoExterno)}</td>
+            </tr>
+
+            <tr>
+                <td>Estado</td>
+                <td>${esc(lic.Estado)}</td>
+            </tr>
+
+            <tr>
+                <td>Organismo comprador</td>
+                <td>${esc(comprador.NombreOrganismo)}</td>
+            </tr>
+
+            <tr>
+                <td>Unidad compradora</td>
+                <td>${esc(comprador.NombreUnidad)}</td>
+            </tr>
+
+            <tr>
+                <td>Descripción</td>
+                <td>${esc(lic.Descripcion)}</td>
+            </tr>
+
+            <tr>
+                <td>Monto estimado</td>
+                <td>
+                    ${lic.MontoEstimado != null
+                        ? esc(lic.Moneda) + " " +
+                          dinero(lic.MontoEstimado)
+                        : "No informado"}
+                </td>
+            </tr>
+
+            <tr>
+                <td>Fecha de publicación</td>
+                <td>
+                    ${esc(fechaAPI(fechas.FechaPublicacion))}
+                </td>
+            </tr>
+
+            <tr>
+                <td>Fecha de cierre</td>
+                <td>
+                    ${esc(fechaAPI(fechas.FechaCierre))}
+                </td>
+            </tr>
+
+            <tr>
+                <td>Apertura técnica</td>
+                <td>
+                    ${esc(fechaAPI(
+                        fechas.FechaActoAperturaTecnica
+                    ))}
+                </td>
+            </tr>
+
+            <tr>
+                <td>Apertura económica</td>
+                <td>
+                    ${esc(fechaAPI(
+                        fechas.FechaActoAperturaEconomica
+                    ))}
+                </td>
+            </tr>
+
+            <tr>
+                <td>Adjudicación estimada</td>
+                <td>
+                    ${esc(fechaAPI(
+                        fechas.FechaEstimadaAdjudicacion
+                    ))}
+                </td>
+            </tr>
+
+            <tr>
+                <td>Fuente de financiamiento</td>
+                <td>${esc(lic.FuenteFinanciamiento)}</td>
+            </tr>
+
+        </table>
+
+        <p>
+            <small>
+                Fuente: API oficial de Mercado Público.
+                Verifique el presupuesto y su tratamiento
+                tributario con las bases de licitación.
+            </small>
+        </p>
+    `;
+
+    $("resultado").textContent =
+        "Antecedentes actualizados. Revise la evaluación.";
+
+    mensajeAPI(
+        "Licitación " + lic.CodigoExterno +
+        " importada correctamente. " +
+        "Revise los antecedentes generales.",
+        "exito"
+    );
+}
+
+</script>
+
 </body>
 </html>
