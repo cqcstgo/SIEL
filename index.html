@@ -831,6 +831,237 @@ exportar = function() {
 };
 
 </script>
+<script>
+// SIEL v1.3
+// Simplificación del módulo de experiencia
 
+document.querySelector("header small").textContent =
+    "Versión 1.3 · Evaluación simplificada de experiencia";
+
+// Campos que se eliminan
+
+const camposEliminarV13 = [
+    "contacto",
+    "integrante",
+    "compra",
+    "liquidado"
+];
+
+function simplificarExperienciaV13() {
+
+    camposEliminarV13.forEach(campo => {
+
+        document.querySelectorAll(
+            '[data-e="' + campo + '"]'
+        ).forEach(el => {
+            el.closest("div").remove();
+        });
+
+    });
+
+}
+
+// Actualizar cálculo de experiencia
+
+actualizarExperiencia = function(provider) {
+
+    const panel = provider.querySelector(".exp-panel");
+
+    if (!panel) return;
+
+    const formulario =
+        panel.querySelector(".formExp").value;
+
+    const experiencias = leerExperiencias(provider);
+
+    let validas = 0;
+
+    experiencias.forEach((e, i) => {
+
+        const valido =
+            formulario === "Presentado" &&
+            e.resultado === "Acredita";
+
+        if (valido) validas++;
+
+        const summary =
+            panel.querySelectorAll(".exp-item")[i]
+            .querySelector("summary");
+
+        summary.textContent =
+            "Experiencia N.º " + (i + 1) +
+            (e.cliente ? " — " + e.cliente : "") +
+            " | " + e.resultado;
+
+    });
+
+    provider.querySelector('[data-k="exp"]').value =
+        String(validas);
+
+    panel.querySelector(".exp-score").textContent =
+        "Experiencias válidas: " + validas +
+        " de 5 | Puntaje base: " + validas * 20 +
+        " | Puntaje ponderado: " + validas * 4 +
+        " de 20 puntos";
+
+    $("resultado").textContent =
+        "Existen cambios. Presione Calcular evaluación.";
+};
+
+// Actualizar validaciones
+
+evaluar = function() {
+
+    document.querySelectorAll(".provider")
+    .forEach(provider => {
+
+        actualizarExperiencia(provider);
+
+        const estado =
+            provider.querySelector('[data-k="estado"]').value;
+
+        if (estado !== "Admisible") return;
+
+        const empresa =
+            provider.querySelector('[data-k="empresa"]').value;
+
+        const formulario =
+            provider.querySelector(".formExp").value;
+
+        if (formulario === "Pendiente") {
+            throw Error(
+                "Revise el Formulario N.º 1 de " + empresa
+            );
+        }
+
+        if (formulario === "No presentado") return;
+
+        const experiencias = leerExperiencias(provider);
+
+        experiencias.forEach((e, i) => {
+
+            const prefijo =
+                empresa + " — Experiencia " + (i + 1) + ": ";
+
+            if (e.resultado === "Pendiente") {
+                throw Error(
+                    prefijo + "evaluación pendiente."
+                );
+            }
+
+            if (e.resultado === "No acredita" &&
+                !e.observacion.trim()) {
+
+                throw Error(
+                    prefijo + "fundamente el rechazo."
+                );
+            }
+
+            if (e.resultado === "Acredita") {
+
+                if (!e.cliente.trim() ||
+                    !e.objeto.trim() ||
+                    !e.institucion ||
+                    !e.medio ||
+                    !e.respaldo.trim() ||
+                    !(Number(e.monto) > 0)) {
+
+                    throw Error(
+                        prefijo + "complete los antecedentes."
+                    );
+                }
+            }
+        });
+    });
+
+    return evaluarOriginal();
+};
+
+// Actualizar tabla de experiencia del informe Word
+
+tablaExperiencias = function(r) {
+
+    return `
+    <h3>${esc(r.empresa)}</h3>
+
+    <p>Formulario N.º 1: ${esc(r.formExp)}</p>
+
+    <table>
+        <tr>
+            <th>N.º</th>
+            <th>Mandante y RUT</th>
+            <th>Nombre y objeto del contrato</th>
+            <th>Monto contratado</th>
+            <th>Medio de verificación</th>
+            <th>Resultado</th>
+            <th>Fundamento</th>
+        </tr>
+
+        ${(r.experiencias || []).map((e, i) => `
+        <tr>
+            <td>${i + 1}</td>
+
+            <td>
+                ${esc(e.cliente)}<br>
+                ${esc(e.rutCliente)}
+            </td>
+
+            <td>${esc(e.objeto)}</td>
+
+            <td>
+                ${e.monto ? "$" + dinero(e.monto) : "—"}
+            </td>
+
+            <td>
+                ${esc(e.institucion)}<br>
+                ${esc(e.medio)}<br>
+                ${esc(e.estadoOC)}<br>
+                ${esc(e.respaldo)}
+            </td>
+
+            <td>${esc(e.resultado)}</td>
+
+            <td>${esc(e.observacion)}</td>
+        </tr>
+        `).join("")}
+
+    </table>
+
+    <p>
+        <b>Experiencias acreditadas: ${esc(r.exp)}</b>
+    </p>
+
+    <p>
+        <b>Puntaje ponderado: ${puntos(r.ex)} de 20 puntos.</b>
+    </p>
+    `;
+};
+
+// Aplicar cambios a nuevos oferentes
+
+const agregarV13 = agregar;
+
+agregar = function(d = {}) {
+
+    agregarV13(d);
+
+    simplificarExperienciaV13();
+
+    document.querySelectorAll(".provider")
+    .forEach(provider => {
+        actualizarExperiencia(provider);
+    });
+};
+
+// Aplicar cambios a oferentes existentes
+
+simplificarExperienciaV13();
+
+document.querySelectorAll(".provider")
+.forEach(provider => {
+    actualizarExperiencia(provider);
+});
+
+</script>
 </body>
 </html>
